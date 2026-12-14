@@ -41,3 +41,41 @@ The optimized Random Forest achieved an RMSE of ₹86,424.64. Hyperparameter opt
 - Performance and residual visualizations
 
 The optimized pipeline is saved as `task6_outputs/optimized_used_car_pipeline.pkl`.
+
+## Task 7: Used Car Price Prediction web application
+
+Task 7 adds a Streamlit application that estimates a used car's resale price from its year, usage, engine details, and categorical specifications. The form offers categorical choices and numeric bounds derived from the committed cleaned dataset; model options are filtered to the selected brand using observed brand/model pairs. `car_id` is not used as a model feature.
+
+The application uses the **original Task 5 Random Forest Regressor** together with the fitted Task 4 preprocessing pipeline. Compatibility was checked against the Task 4 feature names: preprocessing produces 98 features in the same order used to train the Random Forest. A raw one-row input produced the same prediction when passed through the combined pipeline as when preprocessing and prediction were run separately.
+
+### Install and run locally
+
+From the project directory, activate the existing virtual environment and install the pinned runtime dependencies:
+
+```bash
+source venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Open the local URL printed by Streamlit, normally `http://localhost:8501`.
+
+### Model artifact
+
+The app loads `task7_outputs/used_car_price_pipeline.pkl`, a separate deployable copy containing the Task 4 preprocessing and Task 5 Random Forest. It does not load or retrain the 708 MB Task 5 model directly. To regenerate this artifact on a machine that has the original Task 5 model locally, run:
+
+```bash
+python task7_outputs/build_used_car_pipeline.py
+```
+
+The build script verifies input feature order, the 98-feature output, and prediction equivalence before and after serialization. The Task 5 source pickle remains ignored by Git. If the compressed Task 7 pipeline exceeds GitHub's 100 MiB regular-file limit, do not commit it as an ordinary file; store it in a versioned external model store or GitHub Release and update the app to download it from that trusted source.
+
+### Deploy with Streamlit Community Cloud
+
+1. Push the app, `requirements.txt`, cleaned dataset, and deployable Task 7 pipeline to the repository.
+2. In Streamlit Community Cloud, create an app from this repository and select the `main` branch and `app.py` as the entry point.
+3. Wait for the build to finish, open the assigned app URL, and test at least one prediction.
+
+Repository: [divya123-source/Neostark-Task1-Dataset-Exploration](https://github.com/divya123-source/Neostark-Task1-Dataset-Exploration)
+
+Public Streamlit app URL: **Not deployed yet.**

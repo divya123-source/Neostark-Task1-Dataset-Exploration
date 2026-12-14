@@ -1,0 +1,307 @@
+"""Streamlit interface for the used-car price prediction pipeline."""
+
+import logging
+import math
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+
+PROJECT_DIR = Path(__file__).resolve().parent
+DATA_PATH = PROJECT_DIR / "cleaned_used_car_dataset.csv"
+PIPELINE_PATH = PROJECT_DIR / "task7_outputs" / "used_car_price_pipeline.pkl"
+TARGET = "selling_price_inr"
+RAW_FEATURES = [
+    "manufacturing_year",
+    "kilometers_driven",
+    "mileage_kmpl",
+    "engine_cc",
+    "max_power_bhp",
+    "seats",
+    "brand",
+    "model",
+    "fuel_type",
+    "transmission",
+    "owner_type",
+    "seller_type",
+    "city",
+]
+CATEGORICAL_FEATURES = [
+    "brand",
+    "model",
+    "fuel_type",
+    "transmission",
+    "owner_type",
+    "seller_type",
+    "city",
+]
+
+logging.basicConfig(level=logging.INFO)
+LOGGER = logging.getLogger(__name__)
+
+
+@st.cache_resource(show_spinner="Loading the verified prediction pipeline...")
+def load_pipeline():
+    if not PIPELINE_PATH.is_file():
+        raise FileNotFoundError(
+            f"Model pipeline not found at {PIPELINE_PATH}. "
+            "Run task7_outputs/build_used_car_pipeline.py first."
+        )
+    pipeline = joblib.load(PIPELINE_PATH)
+    if list(pipeline.named_steps) != ["preprocessing", "regressor"]:
+        raise ValueError("The model file does not contain the expected complete pipeline.")
+    preprocessing = pipeline.named_steps["preprocessing"]
+    if preprocessing.feature_names_in_.tolist() != RAW_FEATURES:
+        raise ValueError("The saved pipeline input feature schema is unexpected.")
+    if len(preprocessing.get_feature_names_out()) != int(
+        pipeline.named_steps["regressor"].n_features_in_
+    ):
+        raise ValueError("The pipeline preprocessing and model feature counts do not match.")
+    return pipeline
+
+
+@st.cache_data(show_spinner=False)
+def load_input_metadata():
+    if not DATA_PATH.is_file():
+        raise FileNotFoundError(
+            f"Dataset needed to populate validated input choices is missing: {DATA_PATH}"
+        )
+    frame = pd.read_csv(DATA_PATH, usecols=RAW_FEATURES)
+    numeric = {}
+    categories = {}
+    for column in RAW_FEATURES:
+        if column in CATEGORICAL_FEATURES:
+            values = sorted(frame[column].dropna().astype(str).unique().tolist())
+            if not values:
+                raise ValueError(f"No valid dropdown choices found for {column!r}.")
+            categories[column] = values
+        else:
+            series = pd.to_numeric(frame[column], errors="raise")
+            if series.empty or not np.isfinite(series.to_numpy(dtype=float)).all():
+                raise ValueError(f"Dataset has invalid numeric values in {column!r}.")
+            numeric[column] = {
+                "min": series.min().item(),
+                "max": series.max().item(),
+                "default": series.median().item(),
+                "integer": pd.api.types.is_integer_dtype(series.dtype),
+            }
+    models_by_brand = {
+        str(brand): sorted(group["model"].dropna().astype(str).unique().tolist())
+        for brand, group in frame.groupby("brand", sort=True)
+    }
+    return numeric, categories, models_by_brand
+
+
+def format_inr(value):
+    rounded = f"{value:.2f}"
+    whole, decimals = rounded.split(".")
+    last_three = whole[-3:]
+    remaining = whole[:-3]
+    grouped = ""
+    while remaining:
+        grouped = remaining[-2:] + ("," + grouped if grouped else "")
+        remaining = remaining[:-2]
+    if grouped:
+        whole = grouped + "," + last_three
+    return f"₹{whole}.{decimals}"
+
+
+def validate_input(record, numeric_metadata, category_options, models_by_brand):
+    if list(record.columns) != RAW_FEATURES:
+        raise ValueError("Input columns do not match the model's required feature order.")
+    for column, bounds in numeric_metadata.items():
+        value = record.iloc[0][column]
+        if not math.isfinite(float(value)):
+            raise ValueError(f"{column} must be a finite number.")
+        if not bounds["min"] <= value <= bounds["max"]:
+            raise ValueError(
+                f"{column} must be between {bounds['min']} and {bounds['max']} "
+                "based on the available cleaned dataset."
+            )
+    for column, options in category_options.items():
+        if record.iloc[0][column] not in options:
+            raise ValueError(f"Select a listed value for {column}.")
+    brand = record.iloc[0]["brand"]
+    if record.iloc[0]["model"] not in models_by_brand.get(brand, []):
+        raise ValueError("Choose a model that is listed for the selected brand.")
+
+
+st.set_page_config(
+    page_title="Used Car Price Prediction",
+    page_icon="🚗",
+    layout="wide",
+)
+
+st.title("🚗 Used Car Price Prediction")
+st.markdown(
+    "Estimate a used car's resale price from its specifications. "
+    "Choose values from the observed dataset ranges and submit the form to get a prediction."
+)
+st.caption(
+    "This estimate is generated by a trained machine-learning model and is not a "
+    "dealer quotation or guarantee of market value."
+)
+
+try:
+    model_pipeline = load_pipeline()
+    numeric_metadata, category_options, models_by_brand = load_input_metadata()
+except (FileNotFoundError, ValueError, KeyError, AttributeError) as exc:
+    LOGGER.exception("Application setup failed.")
+    st.error(f"The application could not load its required files: {exc}")
+    st.stop()
+except Exception as exc:
+    LOGGER.exception("Unexpected application setup error.")
+    st.error(
+        "An unexpected error occurred while loading the application. "
+        "Check the app logs for details."
+    )
+    st.stop()
+
+with st.expander("About the model", expanded=False):
+    st.write(
+        "The preferred model is the original Task 5 Random Forest Regressor, "
+        "combined with the fitted Task 4 preprocessing pipeline. "
+        "The preprocessing step calculates car age, scales numeric inputs, "
+        "and encodes categorical inputs before prediction."
+    )
+    st.write(
+        "Held-out Task 5 results: MAE ₹50,997.33, RMSE ₹83,434.42, "
+        "and R² 0.9538. These scores describe evaluation on the project test set; "
+        "they do not guarantee the error for an individual car."
+    )
+
+with st.form("car_specifications"):
+    st.subheader("Vehicle")
+    vehicle_col1, vehicle_col2, vehicle_col3 = st.columns(3)
+    with vehicle_col1:
+        preferred_brand = "Maruti"
+        brand = st.selectbox(
+            "Brand",
+            category_options["brand"],
+            index=(
+                category_options["brand"].index(preferred_brand)
+                if preferred_brand in category_options["brand"]
+                else 0
+            ),
+        )
+    with vehicle_col2:
+        models_for_brand = models_by_brand[brand]
+        preferred_model = "Baleno" if brand == "Maruti" else models_for_brand[0]
+        model = st.selectbox(
+            "Model",
+            models_for_brand,
+            index=(
+                models_for_brand.index(preferred_model)
+                if preferred_model in models_for_brand
+                else 0
+            ),
+        )
+    with vehicle_col3:
+        preferred_city = "Mumbai"
+        city = st.selectbox(
+            "City",
+            category_options["city"],
+            index=(
+                category_options["city"].index(preferred_city)
+                if preferred_city in category_options["city"]
+                else 0
+            ),
+        )
+
+    st.subheader("Year, usage, and capacity")
+    numeric_cols = st.columns(3)
+    numeric_values = {}
+    numeric_labels = {
+        "manufacturing_year": "Manufacturing year",
+        "kilometers_driven": "Kilometers driven",
+        "mileage_kmpl": "Mileage (km/l)",
+        "engine_cc": "Engine capacity (cc)",
+        "max_power_bhp": "Maximum power (bhp)",
+        "seats": "Seats",
+    }
+    for index, column in enumerate(numeric_labels):
+        bounds = numeric_metadata[column]
+        widget_column = numeric_cols[index % len(numeric_cols)]
+        if bounds["integer"]:
+            minimum = int(bounds["min"])
+            maximum = int(bounds["max"])
+            default = int(round(bounds["default"]))
+            step = 1
+        else:
+            minimum = float(bounds["min"])
+            maximum = float(bounds["max"])
+            default = min(max(float(bounds["default"]), minimum), maximum)
+            step = 0.1
+        with widget_column:
+            numeric_values[column] = st.number_input(
+                numeric_labels[column],
+                min_value=minimum,
+                max_value=maximum,
+                value=default,
+                step=step,
+                help=f"Observed dataset range: {minimum} to {maximum}.",
+            )
+
+    st.subheader("Fuel, transmission, and ownership")
+    categorical_cols = st.columns(4)
+    categorical_values = {}
+    categorical_defaults = {
+        "fuel_type": "Petrol",
+        "transmission": "Manual",
+        "owner_type": "First Owner",
+        "seller_type": "Individual",
+    }
+    for index, column in enumerate(
+        ["fuel_type", "transmission", "owner_type", "seller_type"]
+    ):
+        options = category_options[column]
+        default = categorical_defaults[column]
+        with categorical_cols[index]:
+            categorical_values[column] = st.selectbox(
+                column.replace("_", " ").title(),
+                options,
+                index=options.index(default) if default in options else 0,
+            )
+
+    submitted = st.form_submit_button("Predict Selling Price", type="primary")
+
+if submitted:
+    values = {
+        "manufacturing_year": numeric_values["manufacturing_year"],
+        "kilometers_driven": numeric_values["kilometers_driven"],
+        "mileage_kmpl": numeric_values["mileage_kmpl"],
+        "engine_cc": numeric_values["engine_cc"],
+        "max_power_bhp": numeric_values["max_power_bhp"],
+        "seats": numeric_values["seats"],
+        "brand": brand,
+        "model": model,
+        "fuel_type": categorical_values["fuel_type"],
+        "transmission": categorical_values["transmission"],
+        "owner_type": categorical_values["owner_type"],
+        "seller_type": categorical_values["seller_type"],
+        "city": city,
+    }
+    input_frame = pd.DataFrame([values], columns=RAW_FEATURES)
+    try:
+        validate_input(
+            input_frame,
+            numeric_metadata,
+            category_options,
+            models_by_brand,
+        )
+        prediction = float(np.asarray(model_pipeline.predict(input_frame)).reshape(-1)[0])
+        if not math.isfinite(prediction) or prediction < 0:
+            raise ValueError("The model returned an invalid price. Please review the inputs.")
+        st.success("Prediction generated successfully.")
+        st.metric("Estimated selling price", format_inr(prediction))
+    except ValueError as exc:
+        st.warning(str(exc))
+    except Exception:
+        LOGGER.exception("Unexpected prediction error.")
+        st.error(
+            "The prediction could not be completed. Please review the selected "
+            "specifications and check the app logs if the issue continues."
+        )
