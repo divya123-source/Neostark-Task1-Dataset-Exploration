@@ -1,0 +1,128 @@
+NEOSTARK USED-CAR DATASET SUMMARY REPORT
+==========================================
+Source file: /Users/divya/Downloads/used_car_price_dataset.csv
+Analysis method: Python and Pandas; source data was read only and not modified.
+
+1. DATASET SIZE
+----------------
+Rows: 100,100
+Columns: 15
+
+2. FIRST 10 RECORDS
+---------------------
+   car_id      brand   model  manufacturing_year  kilometers_driven fuel_type transmission  owner_type seller_type       city  mileage_kmpl  engine_cc  max_power_bhp  seats  selling_price_inr
+CAR039898 Volkswagen   Vento                2025              28636    Petrol    Automatic First Owner  Individual  Hyderabad          20.1      800.0           35.0      5             862000
+CAR032985     Maruti Wagon R                2009              61818    Petrol       Manual First Owner  Individual     Mumbai          14.0     1500.0           87.3      4              72000
+CAR033817      Skoda  Kushaq                2023              14653    Petrol       Manual First Owner      Dealer     Jaipur          14.1     1000.0           50.8      5             825000
+CAR021130     Maruti  Ertiga                2021              39211    Petrol       Manual First Owner      Dealer      Kochi          16.7     2200.0          125.9      6             758000
+CAR089670     Maruti  Baleno                2011              12258    Petrol       Manual First Owner      Dealer  Hyderabad          13.2     1600.0           77.3      5             152000
+CAR000579 Volkswagen   Vento                2017              92461    Petrol    Automatic First Owner  Individual  Hyderabad          16.9     1200.0           35.0      7             377000
+CAR053362   Mahindra Scorpio                2017              17557    Diesel    Automatic First Owner  Individual Coimbatore          16.5     1500.0           79.9      5             674000
+CAR069233 Volkswagen  Taigun                2014              27319       LPG       Manual First Owner  Individual       Pune          18.2     1500.0           52.7      5             327000
+CAR039220     Maruti   Dzire                2012              23047    Petrol    Automatic First Owner  Individual     Mumbai          16.2      800.0           35.9      5             141000
+CAR000981         MG   Astor                2019              47405    Diesel       Manual First Owner  Individual     Jaipur          17.9     1400.0           70.5      6             675000
+
+3. COLUMN NAMES AND DATA TYPES
+-------------------------------
+car_id                 object
+brand                  object
+model                  object
+manufacturing_year      int64
+kilometers_driven       int64
+fuel_type              object
+transmission           object
+owner_type             object
+seller_type            object
+city                   object
+mileage_kmpl          float64
+engine_cc             float64
+max_power_bhp         float64
+seats                   int64
+selling_price_inr       int64
+
+4. COLUMN DESCRIPTIONS (SIMPLE ENGLISH)
+----------------------------------------
+car_id: Unique identifier assigned to a car record.
+brand: The car manufacturer or make.
+model: The model name of the car.
+manufacturing_year: The year the car was manufactured.
+kilometers_driven: The distance the car has been driven, in kilometers.
+fuel_type: The type of fuel the car uses, such as petrol, diesel, or CNG.
+transmission: Whether the car has a manual or automatic transmission.
+owner_type: The previous ownership category for the car.
+seller_type: Whether the car is being sold by an individual or dealer.
+city: The city where the car is located.
+mileage_kmpl: The car's fuel efficiency, measured in kilometers per liter.
+engine_cc: The engine capacity, measured in cubic centimeters (cc).
+max_power_bhp: The car's maximum engine power, measured in brake horsepower (bhp).
+seats: The number of seats in the car.
+selling_price_inr: The resale price in Indian rupees; this is the target to predict later.
+
+5. MISSING VALUES
+------------------
+Missing values by column (count and percentage):
+
+                    Missing count  Missing percent
+car_id                          0             0.00
+brand                           0             0.00
+model                           0             0.00
+manufacturing_year              0             0.00
+kilometers_driven               0             0.00
+fuel_type                       0             0.00
+transmission                    0             0.00
+owner_type                      0             0.00
+seller_type                   589             0.59
+city                          402             0.40
+mileage_kmpl                 1189             1.19
+engine_cc                     795             0.79
+max_power_bhp                 952             0.95
+seats                           0             0.00
+selling_price_inr               0             0.00
+
+Total missing cells: 3,927
+
+6. DUPLICATE RECORDS
+----------------------
+Exact duplicate rows (all columns identical, counting repeats after the first): 100
+Duplicate car_id values (repeated occurrences after the first): 100
+Distinct car_id values that occur more than once: 100
+Rows carrying a car_id that occurs more than once: 200
+
+7. BASIC STATISTICAL INFORMATION
+----------------------------------
+Numeric columns:
+
+       manufacturing_year  kilometers_driven  mileage_kmpl     engine_cc  max_power_bhp          seats  selling_price_inr
+count       100100.000000       1.001000e+05  98911.000000  99305.000000   99148.000000  100100.000000       1.001000e+05
+mean          2016.489101       4.670493e+04     18.504204   1477.307286      77.523974       5.491309       4.622104e+05
+std              5.201959       3.163791e+04      3.988362    427.253127      27.333405       0.932777       3.901826e+05
+min           1995.000000      -5.000000e+02      7.000000    800.000000      35.000000       4.000000       7.000000e+04
+25%           2012.000000       2.712175e+04     15.800000   1200.000000      56.800000       5.000000       1.990000e+05
+50%           2016.000000       3.969100e+04     18.500000   1500.000000      75.400000       5.000000       3.490000e+05
+75%           2021.000000       5.805950e+04     21.200000   1800.000000      95.600000       6.000000       6.000000e+05
+max           2040.000000       1.200000e+06     35.000000   2500.000000     197.400000       8.000000       4.647000e+06
+
+Text/category columns:
+
+           car_id   brand   model fuel_type transmission   owner_type seller_type       city
+count      100100  100100  100100    100100       100100       100100       99511      99698
+unique     100000      12      54         8            5            7           3         10
+top     CAR025979  Maruti   Dzire    Petrol       Manual  First Owner  Individual  Ahmedabad
+freq            2   19743    3363     52199        72178        67066       54634      10092
+
+8. TARGET VARIABLE
+--------------------
+Target variable: selling_price_inr
+Meaning: the car's resale price in Indian rupees. It is the value a future model could be asked to predict; no model was trained.
+
+9. QUICK DATA-QUALITY NOTES
+----------------------------
+The minimum kilometers_driven value is -500; negative distance values may need checking before later analysis.
+The maximum manufacturing_year value is 2,040; confirm unusual years against the dataset's source before later analysis.
+These notes flag values for review; this report does not change or remove data.
+
+10. SUMMARY
+-------------
+This dataset contains 100,100 car records and 15 columns. It describes vehicle details, location, and resale price. Check the missing values, repeated identifiers, and unusual values before using it in a later task.
+
+End of report.
