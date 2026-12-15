@@ -1,6 +1,6 @@
 # NeoStark Machine Learning Internship
 
-This repository contains the used-car price prediction machine learning internship work for Tasks 1–6, covering dataset exploration, data cleaning, exploratory data analysis, feature engineering, model building, and model evaluation and optimization. The Task 5 baseline training notebook uses the prepared Task 4 train/test matrices and reports model performance on the held-out test data.
+This repository contains the used-car price prediction machine learning internship work for Tasks 1–7, covering dataset exploration, data cleaning, exploratory data analysis, feature engineering, model building, evaluation and optimization, and a deployed Streamlit prediction application.
 
 ## Task 5 model artifact
 
@@ -44,38 +44,80 @@ The optimized pipeline is saved as `task6_outputs/optimized_used_car_pipeline.pk
 
 ## Task 7: Used Car Price Prediction web application
 
-Task 7 adds a Streamlit application that estimates a used car's resale price from its year, usage, engine details, and categorical specifications. The form offers categorical choices and numeric bounds derived from the committed cleaned dataset; model options are filtered to the selected brand using observed brand/model pairs. `car_id` is not used as a model feature.
+Task 7 provides a Streamlit web app that estimates a used car's resale price from the cleaned project dataset. The dataset contains **100,000 rows and 15 columns**: a `car_id`, 13 input specifications, and the `selling_price_inr` target. `car_id` is excluded from prediction. Input bounds and choices are derived from the cleaned dataset, and the model dropdown is filtered to valid brand/model pairs.
 
-The application uses the **original Task 5 Random Forest Regressor** together with the fitted Task 4 preprocessing pipeline. Compatibility was checked against the Task 4 feature names: preprocessing produces 98 features in the same order used to train the Random Forest. A raw one-row input produced the same prediction when passed through the combined pipeline as when preprocessing and prediction were run separately.
+### Model and prediction workflow
+
+The app uses the **original Task 5 Random Forest Regressor**, which performed better on the held-out test set than the Task 6 tuned model. The saved Task 4 preprocessing pipeline calculates car age, scales numerical inputs, and one-hot encodes categories. Its 98 transformed features were verified to match the Random Forest's expected feature count and order.
+
+The application collects the 13 raw input values into a DataFrame with the expected column names, validates them, and passes the DataFrame to the complete saved pipeline. The pipeline handles preprocessing internally and returns the predicted `selling_price_inr`, displayed in Indian Rupees. It does not use or retrain the approximately 708 MB source Random Forest file.
+
+Task 5 held-out evaluation for the selected original Random Forest:
+
+- MAE: **₹50,997.33**
+- RMSE: **₹83,434.42**
+- R²: **0.9538**
+
+These are test-set summary metrics, not a guarantee of accuracy for any individual car.
+
+### Project files
+
+```text
+app.py
+requirements.txt
+runtime.txt
+cleaned_used_car_dataset.csv
+task4_outputs/
+  preprocessing_pipeline.pkl
+task5_outputs/
+  random_forest_regressor.pkl       # local only; ignored by Git (about 708 MB)
+task7_outputs/
+  used_car_price_pipeline.pkl       # deployable combined pipeline (about 94 MB)
+  build_used_car_pipeline.py        # verifies/rebuilds it when the source model is local
+  screenshots/
+    01_application_home.png
+    02_user_input_form.png
+    03_live_prediction.png
+```
 
 ### Install and run locally
 
-From the project directory, activate the existing virtual environment and install the pinned runtime dependencies:
+Python 3.11 is selected for Streamlit Community Cloud in `runtime.txt`. The pinned runtime dependencies are listed in `requirements.txt`. From the repository directory:
 
 ```bash
-source venv/bin/activate
-pip install -r requirements.txt
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit, normally `http://localhost:8501`.
-
-### Model artifact
-
-The app loads `task7_outputs/used_car_price_pipeline.pkl`, a separate deployable copy containing the Task 4 preprocessing and Task 5 Random Forest. It does not load or retrain the 708 MB Task 5 model directly. To regenerate this artifact on a machine that has the original Task 5 model locally, run:
+Open the local URL printed by Streamlit, usually `http://localhost:8501`. The model pipeline is already included; do not run the builder unless you intentionally need to regenerate it. Regeneration requires the local Task 5 Random Forest file:
 
 ```bash
 python task7_outputs/build_used_car_pipeline.py
 ```
 
-The build script verifies input feature order, the 98-feature output, and prediction equivalence before and after serialization. The Task 5 source pickle remains ignored by Git. If the compressed Task 7 pipeline exceeds GitHub's 100 MiB regular-file limit, do not commit it as an ordinary file; store it in a versioned external model store or GitHub Release and update the app to download it from that trusted source.
+The builder checks the raw input schema, feature count/order, manual-versus-combined prediction parity, and reloads the serialized result. It does not retrain the model.
 
-### Deploy with Streamlit Community Cloud
+### Streamlit Community Cloud deployment
 
-1. Push the app, `requirements.txt`, cleaned dataset, and deployable Task 7 pipeline to the repository.
-2. In Streamlit Community Cloud, create an app from this repository and select the `main` branch and `app.py` as the entry point.
-3. Wait for the build to finish, open the assigned app URL, and test at least one prediction.
+The app is deployed from this repository's `main` branch with `app.py` as its entry point and `runtime.txt` selecting Python 3.11. The pinned versions in `requirements.txt` match the tested application environment. The committed deployable pipeline is below GitHub's 100 MB per-file limit; the original Task 5 Random Forest remains excluded from Git.
 
-Repository: [divya123-source/Neostark-Task1-Dataset-Exploration](https://github.com/divya123-source/Neostark-Task1-Dataset-Exploration)
+- GitHub repository: [divya123-source/Neostark-Task1-Dataset-Exploration](https://github.com/divya123-source/Neostark-Task1-Dataset-Exploration)
+- Live Streamlit application: [divya-used-car-price-prediction.streamlit.app](https://divya-used-car-price-prediction.streamlit.app/)
 
-Public Streamlit app URL: **Not deployed yet.**
+### Screenshots
+
+The following are real screenshots captured from the live Streamlit application. The prediction screenshot records a successful run and its displayed INR result.
+
+**Application home and introduction**
+
+![Live application home page](task7_outputs/screenshots/01_application_home.png)
+
+**Car specification input form**
+
+![Live application input form](task7_outputs/screenshots/02_user_input_form.png)
+
+**Successful live prediction**
+
+![Live application prediction output](task7_outputs/screenshots/03_live_prediction.png)
